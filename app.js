@@ -1643,3 +1643,159 @@ keepAllWon = function() {
     lastWonBatch = items;
     origKeepAllWon12();
 };
+// =========================================================================
+// ⏱⏱⏱ КИРПИЧИК 13: ИГРА «ЦИФЕРБЛАТ» (ЧАСТЬ 2 ИЗ 2) ⏱⏱⏱
+// =========================================================================
+function selectClockMode(mode) {
+    if (isClockSpinning) return;
+    activeClockMode = mode;
+    const cfg = CLOCK_MODES[mode];
+
+    ['sec', 'min', 'hour'].forEach(m => {
+        const b = document.getElementById('clk-btn-' + m);
+        if (b) b.classList.toggle('active', m === mode);
+    });
+
+    const body = document.getElementById('clock-watch-body');
+    const hand = document.getElementById('clock-hand');
+    const tag = document.getElementById('clock-mode-tag');
+    const btn = document.getElementById('clock-spin-btn');
+    const ring = document.getElementById('clock-slots-ring');
+
+    if (body) body.style.borderColor = cfg.color;
+    if (hand) {
+        hand.style.height = mode === 'sec' ? '106px' : (mode === 'min' ? '92px' : '76px');
+        hand.style.width = mode === 'hour' ? '6px' : '4px';
+        hand.style.marginLeft = mode === 'hour' ? '-3px' : '-2px';
+        hand.style.background = 'linear-gradient(180deg, ' + cfg.color + ', #fff)';
+    }
+    if (tag) tag.innerText = cfg.slots.length + ' СЛОТОВ';
+    if (btn) btn.innerText = '⏱ Запустить (' + cfg.cost + ' Д.)';
+
+    if (ring) {
+        ring.innerHTML = '';
+        const count = cfg.slots.length;
+        const radius = 102;
+        cfg.slots.forEach((slot, i) => {
+            const angleDeg = (360 / count) * i;
+            const rad = (angleDeg - 90) * (Math.PI / 180);
+            const x = 132 + radius * Math.cos(rad);
+            const y = 132 + radius * Math.sin(rad);
+
+            const el = document.createElement('div');
+            el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;';
+
+            const ic = document.createElement('span');
+            ic.innerText = slot.icon;
+            const sm = document.createElement('small');
+            sm.style.fontSize = '9px';
+            sm.style.color = '#fde047';
+            sm.innerText = slot.price;
+
+            el.appendChild(ic);
+            el.appendChild(sm);
+            ring.appendChild(el);
+        });
+    }
+}
+selectClockMode('sec');
+
+function spinClockWheel() {
+    if (isClockSpinning) return;
+    const cfg = CLOCK_MODES[activeClockMode];
+
+    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && cfg.cost > 500) {
+        return alert('⛔️ Куда на Часовую стрелку с долгами (' + getTotalDebt() + ' Д.)? Лимит для должников до 500 Д.!');
+    }
+    if (balance < cfg.cost) return alert('Не хватает Долгов (Д.)!');
+
+    balance -= cfg.cost;
+    saveStats();
+    isClockSpinning = true;
+
+    const vig = document.getElementById('timeoff-vignette');
+    if (vig) {
+        vig.style.background = activeClockMode === 'hour'
+            ? 'radial-gradient(circle at center, transparent 28%, rgba(127, 29, 29, 0.94) 95%)'
+            : 'radial-gradient(circle at center, transparent 32%, rgba(0, 0, 0, 0.92) 95%)';
+        vig.style.opacity = '1';
+    }
+
+    const sumW = cfg.slots.reduce((s, x) => s + x.w, 0);
+    let r = Math.random() * sumW;
+    let winIdx = 0;
+    for (let i = 0; i < cfg.slots.length; i++) {
+        if (r < cfg.slots.at(i).w) { winIdx = i; break; }
+        r -= cfg.slots.at(i).w;
+    }
+    const wonSlot = cfg.slots.at(winIdx);
+
+    const stepDeg = 360 / cfg.slots.length;
+    const targetSectorAngle = winIdx * stepDeg;
+    const currentMod = ((clockHandDeg % 360) + 360) % 360;
+    let delta = targetSectorAngle - currentMod;
+    if (delta < 0) delta += 360;
+    clockHandDeg += cfg.turns * 360 + delta;
+
+    const hand = document.getElementById('clock-hand');
+    if (hand) {
+        hand.style.transition = 'transform ' + cfg.dur + 'ms cubic-bezier(0.12, 0.85, 0.22, 1)';
+        hand.style.transform = 'rotate(' + clockHandDeg + 'deg)';
+    }
+
+    document.getElementById('clock-status').innerText = '⏱ Время замедляется...';
+
+    const startTime = Date.now();
+    let tickCount = 0;
+    const timerInt = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        const sec = Math.floor(elapsed / 1000);
+        const ms = Math.floor((elapsed % 1000) / 10);
+        const tEl = document.getElementById('clock-timer-val');
+        if (tEl) tEl.innerText = '00:0' + sec + '.' + (ms < 10 ? '0' + ms : ms);
+
+        tickCount++;
+        const tickStep = elapsed < cfg.dur * 0.5 ? 2 : (elapsed < cfg.dur * 0.8 ? 4 : 7);
+        if (tickCount % tickStep === 0) playClockTickSound(activeClockMode === 'hour' ? 420 : 680);
+    }, 35);
+
+    setTimeout(() => {
+        clearInterval(timerInt);
+        isClockSpinning = false;
+        if (vig) vig.style.opacity = '0';
+
+        let finalPrice = wonSlot.price;
+        let timeOffTriggered = false;
+
+        if (finalPrice < cfg.cost && Math.random() < 0.04) {
+            timeOffTriggered = true;
+            finalPrice = Math.round(finalPrice * 1.5);
+        }
+
+        const giftObj = GIFTS.find(g => g.id === wonSlot.id) || { id: wonSlot.id, name: wonSlot.name, icon: wonSlot.icon, price: finalPrice, bg: '#1e293b' };
+        if (!giftObj.isMoney && !timeOffTriggered && wonSlot.id !== 202 && wonSlot.id !== 203) {
+            inventory.push(giftObj);
+            pushLive('Ты', giftObj);
+        } else {
+            const net = (typeof applyCollectorTax === 'function' && typeof getTotalDebt === 'function' && getTotalDebt() > 0)
+                ? applyCollectorTax(finalPrice)
+                : finalPrice;
+            balance += net;
+        }
+
+        saveStats();
+        addTurnover(cfg.cost, finalPrice >= cfg.cost);
+
+        if (window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback) {
+            Telegram.WebApp.HapticFeedback.notificationOccurred(finalPrice >= cfg.cost ? 'success' : 'warning');
+        }
+
+        document.getElementById('clock-status').innerText = timeOffTriggered
+            ? '⏱ TIME OFF! Время замерло — приз ×1.5: +' + finalPrice + ' Д.!'
+            : '🎯 Стрелка замерла: ' + wonSlot.icon + ' ' + wonSlot.name + ' (' + finalPrice + ' Д.)';
+    }, cfg.dur + 80);
+}
+// =========================================================================
+// ⏱⏱⏱ КОНЕЦ КИРПИЧИКА 13: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
+// =========================================================================
+
