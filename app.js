@@ -1798,4 +1798,54 @@ function spinClockWheel() {
 // =========================================================================
 // ⏱⏱⏱ КОНЕЦ КИРПИЧИКА 13: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
 // =========================================================================
+// ==========================================
+// ФИКС: ЖЁСТКАЯ ПРИВЯЗКА «ЦИФЕРБЛАТА» В .games-grid
+// ==========================================
+(function forceShowClockTile() {
+    const gamesTab = document.getElementById('tab-games');
+    const grid = document.querySelector('.games-grid');
+    if (grid && !document.getElementById('tile-clock')) {
+        const tile = document.createElement('div');
+        tile.id = 'tile-clock';
+        tile.className = 'game-tile';
+        tile.style.background = 'linear-gradient(145deg, rgba(251,191,36,0.25), rgba(15,23,42,0.88))';
+        tile.style.border = '1px solid rgba(251,191,36,0.5)';
+        tile.onclick = function() { openGame('clock'); };
+        tile.innerHTML =
+            '<div class="online-pill"><span class="dot" style="background:#fbbf24;"></span> NEW</div>' +
+            '<div class="tile-emoji">⏱</div>' +
+            '<div class="tile-name">Циферблат</div>';
+        grid.insertBefore(tile, grid.firstChild);
+    }
+
+    if (gamesTab && !document.getElementById('game-clock')) {
+        const scr = document.createElement('div');
+        scr.id = 'game-clock';
+        scr.className = 'game-screen';
+        scr.style.display = 'none';
+        scr.innerHTML =
+            '<button class="back-btn" onclick="backToGames()">← Назад к играм</button>' +
+            '<div class="card" style="text-align:center;">' +
+                '<div style="font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:8px;">⏱ TIMEOFF — И ВРЕМЯ ОСТАНОВИЛОСЬ</div>' +
+                '<div style="display:flex;gap:6px;margin-bottom:14px;">' +
+                    '<button id="clk-btn-sec" class="diff-btn active" onclick="selectClockMode(\'sec\')">Секундная<br><small>50 Д.</small></button>' +
+                    '<button id="clk-btn-min" class="diff-btn" onclick="selectClockMode(\'min\')">Минутная<br><small>200 Д.</small></button>' +
+                    '<button id="clk-btn-hour" class="diff-btn" onclick="selectClockMode(\'hour\')">Часовая<br><small>2 000 Д.</small></button>' +
+                '</div>' +
+                '<div id="clock-watch-body" style="position:relative;width:270px;height:270px;margin:18px auto 14px;border-radius:50%;background:radial-gradient(circle,#18181b 45%,#09090b 100%);border:3px solid #fbbf24;box-shadow:0 12px 35px rgba(0,0,0,0.6);">' +
+                    '<div style="position:absolute;top:-18px;left:50%;transform:translateX(-50%);width:34px;height:15px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#fde047,#b45309);"></div>' +
+                    '<div id="clock-slots-ring" style="position:absolute;inset:0;border-radius:50%;"></div>' +
+                    '<div id="clock-hand" style="position:absolute;bottom:50%;left:50%;width:4px;height:102px;margin-left:-2px;background:#fde047;border-radius:4px;transform-origin:bottom center;z-index:4;"></div>' +
+                    '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#09090b;border:2px solid rgba(255,255,255,0.18);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;">' +
+                        '<div id="clock-timer-val" style="font-family:monospace;font-size:15px;font-weight:900;color:#fde047;">00:00.00</div>' +
+                        '<div id="clock-mode-tag" style="font-size:10px;color:#94a3b8;margin-top:2px;">12 СЛОТОВ</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div id="clock-status" class="status-msg">Выбери стрелку и запусти секундомер</div>' +
+                '<button id="clock-spin-btn" class="btn btn-gold" onclick="spinClockWheel()">⏱ Запустить (50 Д.)</button>' +
+            '</div>';
+        gamesTab.appendChild(scr);
+    }
+    if (typeof selectClockMode === 'function') selectClockMode('sec');
+})();
 
