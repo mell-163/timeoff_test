@@ -1798,3 +1798,57 @@ function spinClockWheel() {
 // =========================================================================
 // ⏱⏱⏱ КОНЕЦ БЛОКА: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
 // =========================================================================
+// =========================================================================
+// 🔒 РЕЖИМ ТЕХРАБОТ (ДОСТУП ДЛЯ @mell_163 + ВХОД ПО PIN 2013 НА ПК)
+// =========================================================================
+(function maintenanceGate() {
+    const ALLOWED_USERS = new Array('mell_163');
+    const ALLOWED_IDS = new Array();
+
+    const tgUser = (window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe)
+        ? Telegram.WebApp.initDataUnsafe.user
+        : null;
+
+    const uid = tgUser ? tgUser.id : null;
+    const uname = (tgUser && tgUser.username) ? tgUser.username.toLowerCase() : '';
+
+    const isAllowed = (uid && ALLOWED_IDS.includes(uid)) || (uname && ALLOWED_USERS.includes(uname));
+    if (isAllowed) return;
+
+    const gate = document.createElement('div');
+    gate.id = 'maintenance-gate';
+    gate.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#050507;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:-apple-system,sans-serif;';
+
+    const icon = document.createElement('div');
+    icon.style.cssText = 'font-size:54px;margin-bottom:14px;cursor:pointer;user-select:none;';
+    icon.innerText = '⏱';
+
+    let taps = 0, tTimer = null;
+    icon.onclick = function() {
+        taps++;
+        clearTimeout(tTimer);
+        tTimer = setTimeout(() => { taps = 0; }, 1500);
+        if (taps >= 5) {
+            taps = 0;
+            if (prompt('PIN доступа:') === '2013') gate.remove();
+        }
+    };
+
+    const title = document.createElement('h2');
+    title.style.cssText = 'margin:0 0 8px;font-size:22px;font-weight:900;letter-spacing:0.5px;';
+    title.innerText = 'TimeOFF — Технические работы';
+
+    const desc = document.createElement('p');
+    desc.style.cssText = 'margin:0 0 20px;font-size:14px;color:#94a3b8;max-width:290px;line-height:1.45;';
+    desc.innerText = 'Идёт обновление механик и баланса. Скоро время снова остановится — загляни чуть позже!';
+
+    const idHint = document.createElement('div');
+    idHint.style.cssText = 'position:absolute;bottom:18px;font-size:11px;color:#334155;';
+    idHint.innerText = 'ID: ' + (uid || 'Browser') + (uname ? ' (@' + uname + ')' : '');
+
+    gate.appendChild(icon);
+    gate.appendChild(title);
+    gate.appendChild(desc);
+    gate.appendChild(idHint);
+    document.body.appendChild(gate);
+})();
