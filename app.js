@@ -1852,3 +1852,66 @@ function spinClockWheel() {
     gate.appendChild(idHint);
     document.body.appendChild(gate);
 })();
+// =========================================================================
+// 🔧 ФИКС ОТРИСОВКИ СЛОТОВ ВНУТРИ «ЦИФЕРБЛАТА»
+// =========================================================================
+selectClockMode = function(mode) {
+    if (isClockSpinning) return;
+    activeClockMode = mode;
+    const cfg = CLOCK_MODES[mode];
+
+    const modes = new Array('sec', 'min', 'hour');
+    modes.forEach(m => {
+        const b = document.getElementById('clk-btn-' + m);
+        if (b) b.classList.toggle('active', m === mode);
+    });
+
+    const body = document.getElementById('clock-watch-body');
+    const hand = document.getElementById('clock-hand');
+    const tag = document.getElementById('clock-mode-tag');
+    const btn = document.getElementById('clock-spin-btn');
+    const ring = document.getElementById('clock-slots-ring');
+
+    if (body) body.style.borderColor = cfg.color;
+    if (hand) {
+        hand.style.height = mode === 'sec' ? '106px' : (mode === 'min' ? '92px' : '76px');
+        hand.style.width = mode === 'hour' ? '6px' : '4px';
+        hand.style.marginLeft = mode === 'hour' ? '-3px' : '-2px';
+        hand.style.background = 'linear-gradient(180deg,' + cfg.color + ',#fff)';
+    }
+    if (tag) tag.innerText = cfg.slots.length + ' СЛОТОВ';
+    if (btn) btn.innerText = '⏱ Запустить (' + cfg.cost + ' Д.)';
+
+    if (ring) {
+        ring.innerHTML = '';
+        const count = cfg.slots.length;
+        cfg.slots.forEach((slot, i) => {
+            const rad = ((360 / count) * i - 90) * (Math.PI / 180);
+            const x = 132 + 102 * Math.cos(rad);
+            const y = 132 + 102 * Math.sin(rad);
+
+            const el = document.createElement('div');
+            el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:1;z-index:2;';
+
+            const ic = document.createElement('span');
+            ic.innerText = slot.icon;
+            const sm = document.createElement('small');
+            sm.style.cssText = 'font-size:8px;color:#fde047;margin-top:2px;font-weight:700;';
+            sm.innerText = slot.price;
+
+            el.appendChild(ic);
+            el.appendChild(sm);
+            ring.appendChild(el);
+        });
+    }
+};
+
+// Принудительно наполняем циферблат слотами прямо сейчас и при каждом клике по плитке
+selectClockMode('sec');
+const clkTile = document.getElementById('tile-clock');
+if (clkTile) {
+    clkTile.onclick = function() {
+        openGame('clock');
+        selectClockMode(activeClockMode || 'sec');
+    };
+}
