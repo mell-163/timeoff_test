@@ -1759,7 +1759,7 @@ function spinClockWheel() {
     if (grid && !document.getElementById('tile-clock')) {
         const tile = document.createElement('div'); tile.id = 'tile-clock'; tile.className = 'game-tile';
         tile.style.cssText = 'background:linear-gradient(145deg,rgba(251,191,36,0.25),rgba(15,23,42,0.88));border:1px solid rgba(251,191,36,0.5);';
-        tile.onclick = function() { openGame('clock'); };
+        tile.onclick = function() { document.querySelector('.games-grid').style.display = 'none'; document.getElementById('game-clock').style.display = 'block'; selectClockMode(activeClockMode || 'sec'); };
         const badge = document.createElement('div'); badge.className = 'online-pill'; badge.innerText = '⏱ NEW';
         const em = document.createElement('div'); em.className = 'tile-emoji'; em.innerText = '⏱';
         const nm = document.createElement('div'); nm.className = 'tile-name'; nm.innerText = 'Циферблат';
@@ -1767,7 +1767,7 @@ function spinClockWheel() {
     }
     if (gamesTab && !document.getElementById('game-clock')) {
         const scr = document.createElement('div'); scr.id = 'game-clock'; scr.className = 'game-screen'; scr.style.display = 'none';
-        const back = document.createElement('button'); back.className = 'back-btn'; back.innerText = '← Назад к играм'; back.onclick = backToGames;
+        const back = document.createElement('button'); back.className = 'back-btn'; back.innerText = '← Назад к играм'; back.onclick = function() { document.getElementById('game-clock').style.display = 'none'; document.querySelector('.games-grid').style.display = 'grid'; };
         const card = document.createElement('div'); card.className = 'card'; card.style.textAlign = 'center';
         const sl = document.createElement('div'); sl.style.cssText = 'font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:8px;'; sl.innerText = '⏱ TIMEOFF — И ВРЕМЯ ОСТАНОВИЛОСЬ';
         const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;margin-bottom:14px;';
