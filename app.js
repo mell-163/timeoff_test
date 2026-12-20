@@ -1644,208 +1644,157 @@ keepAllWon = function() {
     origKeepAllWon12();
 };
 // =========================================================================
-// ⏱⏱⏱ КИРПИЧИК 13: ИГРА «ЦИФЕРБЛАТ» (ЧАСТЬ 2 ИЗ 2) ⏱⏱⏱
+// ⏱⏱⏱ ЕДИНЫЙ БЛОК: ИГРА «ЦИФЕРБЛАТ» (ВСЁ В ОДНОМ КУСКЕ) ⏱⏱⏱
 // =========================================================================
+const CLOCK_MODES = {
+    sec: { cost: 50, dur: 1800, turns: 5, color: '#38bdf8', slots: [
+        { id: 202, icon: '💎', name: '3 Д.', price: 3, w: 16 }, { id: 204, icon: '❤️', name: 'Heart', price: 12, w: 14 },
+        { id: 205, icon: '🧸', name: 'Bear', price: 17, w: 13 }, { id: 206, icon: '🌹', name: 'Rose', price: 25, w: 11 },
+        { id: 203, icon: '💎', name: '5 Д.', price: 5, w: 14 }, { id: 303, icon: '🍬', name: 'Candy', price: 38, w: 8 },
+        { id: 207, icon: '🍭', name: 'Lol Pop', price: 45, w: 6 }, { id: 101, icon: '🎂', name: 'Cake', price: 60, w: 7 },
+        { id: 208, icon: '💐', name: 'Bouquet', price: 75, w: 5 }, { id: 209, icon: '🚀', name: 'Rocket', price: 110, w: 3 },
+        { id: 210, icon: '🏆', name: 'Trophy', price: 180, w: 2 }, { id: 211, icon: '💍', name: 'Ring', price: 240, w: 1 }
+    ]},
+    min: { cost: 200, dur: 3000, turns: 4, color: '#fbbf24', slots: [
+        { id: 207, icon: '🍭', name: 'Lol Pop', price: 45, w: 24 }, { id: 304, icon: '✨', name: 'Sparkler', price: 65, w: 22 },
+        { id: 306, icon: '🥂', name: 'Drink', price: 95, w: 18 }, { id: 305, icon: '🍾', name: 'Champagne', price: 130, w: 14 },
+        { id: 108, icon: '🌟', name: 'Star NFT', price: 410, w: 16 }, { id: 119, icon: '🐍', name: 'Snake NFT', price: 1000, w: 6 }
+    ]},
+    hour: { cost: 2000, dur: 4600, turns: 3, color: '#ef4444', slots: [
+        { id: 134, icon: '🐸', name: 'Plush Pepe', price: 10000, w: 5 }, { id: 128, icon: '🧢', name: "Durov's Cap", price: 3800, w: 15 },
+        { id: 118, icon: '🐱', name: 'Neko Helmet', price: 950, w: 32 }, { id: 111, icon: '🎅', name: 'Santa Hat', price: 500, w: 48 }
+    ]}
+};
+
+let activeClockMode = 'sec', isClockSpinning = false, clockHandDeg = 0, clockAudioCtx = null;
+
+function playClockTickSound(pitch) {
+    try {
+        if (!clockAudioCtx) clockAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (clockAudioCtx.state === 'suspended') clockAudioCtx.resume();
+        const osc = clockAudioCtx.createOscillator(), gain = clockAudioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(pitch || 650, clockAudioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, clockAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, clockAudioCtx.currentTime + 0.035);
+        osc.connect(gain); gain.connect(clockAudioCtx.destination);
+        osc.start(); osc.stop(clockAudioCtx.currentTime + 0.035);
+    } catch (e) {}
+    if (window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.impactOccurred('light');
+}
+
 function selectClockMode(mode) {
     if (isClockSpinning) return;
     activeClockMode = mode;
     const cfg = CLOCK_MODES[mode];
-
-    ['sec', 'min', 'hour'].forEach(m => {
-        const b = document.getElementById('clk-btn-' + m);
-        if (b) b.classList.toggle('active', m === mode);
-    });
-
-    const body = document.getElementById('clock-watch-body');
-    const hand = document.getElementById('clock-hand');
-    const tag = document.getElementById('clock-mode-tag');
-    const btn = document.getElementById('clock-spin-btn');
-    const ring = document.getElementById('clock-slots-ring');
-
+    ['sec', 'min', 'hour'].forEach(m => { const b = document.getElementById('clk-btn-' + m); if (b) b.classList.toggle('active', m === mode); });
+    const body = document.getElementById('clock-watch-body'), hand = document.getElementById('clock-hand'), tag = document.getElementById('clock-mode-tag'), btn = document.getElementById('clock-spin-btn'), ring = document.getElementById('clock-slots-ring');
     if (body) body.style.borderColor = cfg.color;
-    if (hand) {
-        hand.style.height = mode === 'sec' ? '106px' : (mode === 'min' ? '92px' : '76px');
-        hand.style.width = mode === 'hour' ? '6px' : '4px';
-        hand.style.marginLeft = mode === 'hour' ? '-3px' : '-2px';
-        hand.style.background = 'linear-gradient(180deg, ' + cfg.color + ', #fff)';
-    }
+    if (hand) { hand.style.height = mode === 'sec' ? '106px' : (mode === 'min' ? '92px' : '76px'); hand.style.width = mode === 'hour' ? '6px' : '4px'; hand.style.marginLeft = mode === 'hour' ? '-3px' : '-2px'; hand.style.background = 'linear-gradient(180deg,' + cfg.color + ',#fff)'; }
     if (tag) tag.innerText = cfg.slots.length + ' СЛОТОВ';
     if (btn) btn.innerText = '⏱ Запустить (' + cfg.cost + ' Д.)';
-
     if (ring) {
         ring.innerHTML = '';
         const count = cfg.slots.length;
-        const radius = 102;
         cfg.slots.forEach((slot, i) => {
-            const angleDeg = (360 / count) * i;
-            const rad = (angleDeg - 90) * (Math.PI / 180);
-            const x = 132 + radius * Math.cos(rad);
-            const y = 132 + radius * Math.sin(rad);
-
+            const rad = ((360 / count) * i - 90) * (Math.PI / 180);
             const el = document.createElement('div');
-            el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;';
-
-            const ic = document.createElement('span');
-            ic.innerText = slot.icon;
-            const sm = document.createElement('small');
-            sm.style.fontSize = '9px';
-            sm.style.color = '#fde047';
-            sm.innerText = slot.price;
-
-            el.appendChild(ic);
-            el.appendChild(sm);
-            ring.appendChild(el);
+            el.style.cssText = 'position:absolute;left:' + (132 + 102 * Math.cos(rad)) + 'px;top:' + (132 + 102 * Math.sin(rad)) + 'px;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;';
+            const ic = document.createElement('span'); ic.innerText = slot.icon;
+            const sm = document.createElement('small'); sm.style.cssText = 'font-size:9px;color:#fde047;'; sm.innerText = slot.price;
+            el.appendChild(ic); el.appendChild(sm); ring.appendChild(el);
         });
     }
 }
-selectClockMode('sec');
 
 function spinClockWheel() {
     if (isClockSpinning) return;
     const cfg = CLOCK_MODES[activeClockMode];
-
-    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && cfg.cost > 500) {
-        return alert('⛔️ Куда на Часовую стрелку с долгами (' + getTotalDebt() + ' Д.)? Лимит для должников до 500 Д.!');
-    }
+    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && cfg.cost > 500) return alert('⛔️ Куда на Часовую стрелку с долгами (' + getTotalDebt() + ' Д.)? Лимит до 500 Д.!');
     if (balance < cfg.cost) return alert('Не хватает Долгов (Д.)!');
-
-    balance -= cfg.cost;
-    saveStats();
-    isClockSpinning = true;
+    balance -= cfg.cost; saveStats(); isClockSpinning = true;
 
     const vig = document.getElementById('timeoff-vignette');
-    if (vig) {
-        vig.style.background = activeClockMode === 'hour'
-            ? 'radial-gradient(circle at center, transparent 28%, rgba(127, 29, 29, 0.94) 95%)'
-            : 'radial-gradient(circle at center, transparent 32%, rgba(0, 0, 0, 0.92) 95%)';
-        vig.style.opacity = '1';
-    }
+    if (vig) { vig.style.background = activeClockMode === 'hour' ? 'radial-gradient(circle at center,transparent 28%,rgba(127,29,29,0.94) 95%)' : 'radial-gradient(circle at center,transparent 32%,rgba(0,0,0,0.92) 95%)'; vig.style.opacity = '1'; }
 
     const sumW = cfg.slots.reduce((s, x) => s + x.w, 0);
-    let r = Math.random() * sumW;
-    let winIdx = 0;
-    for (let i = 0; i < cfg.slots.length; i++) {
-        if (r < cfg.slots.at(i).w) { winIdx = i; break; }
-        r -= cfg.slots.at(i).w;
-    }
+    let r = Math.random() * sumW, winIdx = 0;
+    for (let i = 0; i < cfg.slots.length; i++) { if (r < cfg.slots.at(i).w) { winIdx = i; break; } r -= cfg.slots.at(i).w; }
     const wonSlot = cfg.slots.at(winIdx);
 
-    const stepDeg = 360 / cfg.slots.length;
-    const targetSectorAngle = winIdx * stepDeg;
-    const currentMod = ((clockHandDeg % 360) + 360) % 360;
-    let delta = targetSectorAngle - currentMod;
+    let delta = (winIdx * (360 / cfg.slots.length)) - (((clockHandDeg % 360) + 360) % 360);
     if (delta < 0) delta += 360;
     clockHandDeg += cfg.turns * 360 + delta;
 
     const hand = document.getElementById('clock-hand');
-    if (hand) {
-        hand.style.transition = 'transform ' + cfg.dur + 'ms cubic-bezier(0.12, 0.85, 0.22, 1)';
-        hand.style.transform = 'rotate(' + clockHandDeg + 'deg)';
-    }
-
+    if (hand) { hand.style.transition = 'transform ' + cfg.dur + 'ms cubic-bezier(0.12,0.85,0.22,1)'; hand.style.transform = 'rotate(' + clockHandDeg + 'deg)'; }
     document.getElementById('clock-status').innerText = '⏱ Время замедляется...';
 
-    const startTime = Date.now();
-    let tickCount = 0;
+    const startTime = Date.now(); let tickCount = 0;
     const timerInt = setInterval(() => {
-        const elapsed = Date.now() - startTime;
-        const sec = Math.floor(elapsed / 1000);
-        const ms = Math.floor((elapsed % 1000) / 10);
-        const tEl = document.getElementById('clock-timer-val');
-        if (tEl) tEl.innerText = '00:0' + sec + '.' + (ms < 10 ? '0' + ms : ms);
-
-        tickCount++;
-        const tickStep = elapsed < cfg.dur * 0.5 ? 2 : (elapsed < cfg.dur * 0.8 ? 4 : 7);
-        if (tickCount % tickStep === 0) playClockTickSound(activeClockMode === 'hour' ? 420 : 680);
+        const elapsed = Date.now() - startTime, sec = Math.floor(elapsed / 1000), ms = Math.floor((elapsed % 1000) / 10);
+        const tEl = document.getElementById('clock-timer-val'); if (tEl) tEl.innerText = '00:0' + sec + '.' + (ms < 10 ? '0' + ms : ms);
+        tickCount++; if (tickCount % (elapsed < cfg.dur * 0.5 ? 2 : (elapsed < cfg.dur * 0.8 ? 4 : 7)) === 0) playClockTickSound(activeClockMode === 'hour' ? 420 : 680);
     }, 35);
 
     setTimeout(() => {
-        clearInterval(timerInt);
-        isClockSpinning = false;
-        if (vig) vig.style.opacity = '0';
-
-        let finalPrice = wonSlot.price;
-        let timeOffTriggered = false;
-
-        if (finalPrice < cfg.cost && Math.random() < 0.04) {
-            timeOffTriggered = true;
-            finalPrice = Math.round(finalPrice * 1.5);
-        }
-
+        clearInterval(timerInt); isClockSpinning = false; if (vig) vig.style.opacity = '0';
+        let finalPrice = wonSlot.price, timeOffTriggered = false;
+        if (finalPrice < cfg.cost && Math.random() < 0.04) { timeOffTriggered = true; finalPrice = Math.round(finalPrice * 1.5); }
         const giftObj = GIFTS.find(g => g.id === wonSlot.id) || { id: wonSlot.id, name: wonSlot.name, icon: wonSlot.icon, price: finalPrice, bg: '#1e293b' };
-        if (!giftObj.isMoney && !timeOffTriggered && wonSlot.id !== 202 && wonSlot.id !== 203) {
-            inventory.push(giftObj);
-            pushLive('Ты', giftObj);
-        } else {
-            const net = (typeof applyCollectorTax === 'function' && typeof getTotalDebt === 'function' && getTotalDebt() > 0)
-                ? applyCollectorTax(finalPrice)
-                : finalPrice;
-            balance += net;
-        }
-
-        saveStats();
-        addTurnover(cfg.cost, finalPrice >= cfg.cost);
-
-        if (window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback) {
-            Telegram.WebApp.HapticFeedback.notificationOccurred(finalPrice >= cfg.cost ? 'success' : 'warning');
-        }
-
-        document.getElementById('clock-status').innerText = timeOffTriggered
-            ? '⏱ TIME OFF! Время замерло — приз ×1.5: +' + finalPrice + ' Д.!'
-            : '🎯 Стрелка замерла: ' + wonSlot.icon + ' ' + wonSlot.name + ' (' + finalPrice + ' Д.)';
+        if (!giftObj.isMoney && !timeOffTriggered && wonSlot.id !== 202 && wonSlot.id !== 203) { inventory.push(giftObj); pushLive('Ты', giftObj); }
+        else { balance += (typeof applyCollectorTax === 'function' && typeof getTotalDebt === 'function' && getTotalDebt() > 0) ? applyCollectorTax(finalPrice) : finalPrice; }
+        saveStats(); addTurnover(cfg.cost, finalPrice >= cfg.cost);
+        if (window.Telegram && Telegram.WebApp && Telegram.WebApp.HapticFeedback) Telegram.WebApp.HapticFeedback.notificationOccurred(finalPrice >= cfg.cost ? 'success' : 'warning');
+        document.getElementById('clock-status').innerText = timeOffTriggered ? '⏱ TIME OFF! Время замерло — приз ×1.5: +' + finalPrice + ' Д.!' : '🎯 Стрелка замерла: ' + wonSlot.icon + ' ' + wonSlot.name + ' (' + finalPrice + ' Д.)';
     }, cfg.dur + 80);
 }
-// =========================================================================
-// ⏱⏱⏱ КОНЕЦ КИРПИЧИКА 13: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
-// =========================================================================
-// ==========================================
-// ФИКС: ЖЁСТКАЯ ПРИВЯЗКА «ЦИФЕРБЛАТА» В .games-grid
-// ==========================================
-(function forceShowClockTile() {
-    const gamesTab = document.getElementById('tab-games');
-    const grid = document.querySelector('.games-grid');
+
+(function mountClockGame() {
+    if (!document.getElementById('timeoff-vignette')) {
+        const vig = document.createElement('div'); vig.id = 'timeoff-vignette';
+        vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0;transition:opacity 0.45s ease;background:radial-gradient(circle at center,transparent 32%,rgba(0,0,0,0.92) 95%);';
+        document.body.appendChild(vig);
+    }
+    const grid = document.querySelector('.games-grid'), gamesTab = document.getElementById('tab-games');
     if (grid && !document.getElementById('tile-clock')) {
-        const tile = document.createElement('div');
-        tile.id = 'tile-clock';
-        tile.className = 'game-tile';
-        tile.style.background = 'linear-gradient(145deg, rgba(251,191,36,0.25), rgba(15,23,42,0.88))';
-        tile.style.border = '1px solid rgba(251,191,36,0.5)';
+        const tile = document.createElement('div'); tile.id = 'tile-clock'; tile.className = 'game-tile';
+        tile.style.cssText = 'background:linear-gradient(145deg,rgba(251,191,36,0.25),rgba(15,23,42,0.88));border:1px solid rgba(251,191,36,0.5);';
         tile.onclick = function() { openGame('clock'); };
-        tile.innerHTML =
-            '<div class="online-pill"><span class="dot" style="background:#fbbf24;"></span> NEW</div>' +
-            '<div class="tile-emoji">⏱</div>' +
-            '<div class="tile-name">Циферблат</div>';
-        grid.insertBefore(tile, grid.firstChild);
+        const badge = document.createElement('div'); badge.className = 'online-pill'; badge.innerText = '⏱ NEW';
+        const em = document.createElement('div'); em.className = 'tile-emoji'; em.innerText = '⏱';
+        const nm = document.createElement('div'); nm.className = 'tile-name'; nm.innerText = 'Циферблат';
+        tile.appendChild(badge); tile.appendChild(em); tile.appendChild(nm); grid.insertBefore(tile, grid.firstChild);
     }
-
     if (gamesTab && !document.getElementById('game-clock')) {
-        const scr = document.createElement('div');
-        scr.id = 'game-clock';
-        scr.className = 'game-screen';
-        scr.style.display = 'none';
-        scr.innerHTML =
-            '<button class="back-btn" onclick="backToGames()">← Назад к играм</button>' +
-            '<div class="card" style="text-align:center;">' +
-                '<div style="font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:8px;">⏱ TIMEOFF — И ВРЕМЯ ОСТАНОВИЛОСЬ</div>' +
-                '<div style="display:flex;gap:6px;margin-bottom:14px;">' +
-                    '<button id="clk-btn-sec" class="diff-btn active" onclick="selectClockMode(\'sec\')">Секундная<br><small>50 Д.</small></button>' +
-                    '<button id="clk-btn-min" class="diff-btn" onclick="selectClockMode(\'min\')">Минутная<br><small>200 Д.</small></button>' +
-                    '<button id="clk-btn-hour" class="diff-btn" onclick="selectClockMode(\'hour\')">Часовая<br><small>2 000 Д.</small></button>' +
-                '</div>' +
-                '<div id="clock-watch-body" style="position:relative;width:270px;height:270px;margin:18px auto 14px;border-radius:50%;background:radial-gradient(circle,#18181b 45%,#09090b 100%);border:3px solid #fbbf24;box-shadow:0 12px 35px rgba(0,0,0,0.6);">' +
-                    '<div style="position:absolute;top:-18px;left:50%;transform:translateX(-50%);width:34px;height:15px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#fde047,#b45309);"></div>' +
-                    '<div id="clock-slots-ring" style="position:absolute;inset:0;border-radius:50%;"></div>' +
-                    '<div id="clock-hand" style="position:absolute;bottom:50%;left:50%;width:4px;height:102px;margin-left:-2px;background:#fde047;border-radius:4px;transform-origin:bottom center;z-index:4;"></div>' +
-                    '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#09090b;border:2px solid rgba(255,255,255,0.18);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;">' +
-                        '<div id="clock-timer-val" style="font-family:monospace;font-size:15px;font-weight:900;color:#fde047;">00:00.00</div>' +
-                        '<div id="clock-mode-tag" style="font-size:10px;color:#94a3b8;margin-top:2px;">12 СЛОТОВ</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div id="clock-status" class="status-msg">Выбери стрелку и запусти секундомер</div>' +
-                '<button id="clock-spin-btn" class="btn btn-gold" onclick="spinClockWheel()">⏱ Запустить (50 Д.)</button>' +
-            '</div>';
-        gamesTab.appendChild(scr);
+        const scr = document.createElement('div'); scr.id = 'game-clock'; scr.className = 'game-screen'; scr.style.display = 'none';
+        const back = document.createElement('button'); back.className = 'back-btn'; back.innerText = '← Назад к играм'; back.onclick = backToGames;
+        const card = document.createElement('div'); card.className = 'card'; card.style.textAlign = 'center';
+        const sl = document.createElement('div'); sl.style.cssText = 'font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:8px;'; sl.innerText = '⏱ TIMEOFF — И ВРЕМЯ ОСТАНОВИЛОСЬ';
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;margin-bottom:14px;';
+        const modesList = new Array(
+            new Array('sec', 'Секундная (50 Д.)'),
+            new Array('min', 'Минутная (200 Д.)'),
+            new Array('hour', 'Часовая (2000 Д.)')
+        );
+        modesList.forEach((pair, idx) => {
+            const b = document.createElement('button'); b.id = 'clk-btn-' + pair.at(0); b.className = 'diff-btn' + (idx === 0 ? ' active' : '');
+            b.innerText = pair.at(1); b.onclick = function() { selectClockMode(pair.at(0)); }; row.appendChild(b);
+        });
+        const watch = document.createElement('div'); watch.id = 'clock-watch-body';
+        watch.style.cssText = 'position:relative;width:270px;height:270px;margin:18px auto 14px;border-radius:50%;background:radial-gradient(circle,#18181b 45%,#09090b 100%);border:3px solid #fbbf24;box-shadow:0 12px 35px rgba(0,0,0,0.6);';
+        const crown = document.createElement('div'); crown.style.cssText = 'position:absolute;top:-18px;left:50%;transform:translateX(-50%);width:34px;height:15px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#fde047,#b45309);';
+        const ring = document.createElement('div'); ring.id = 'clock-slots-ring'; ring.style.cssText = 'position:absolute;inset:0;border-radius:50%;';
+        const hand = document.createElement('div'); hand.id = 'clock-hand'; hand.style.cssText = 'position:absolute;bottom:50%;left:50%;width:4px;height:102px;margin-left:-2px;background:#fde047;border-radius:4px;transform-origin:bottom center;z-index:4;';
+        const center = document.createElement('div'); center.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:96px;height:96px;border-radius:50%;background:#09090b;border:2px solid rgba(255,255,255,0.18);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;';
+        const tVal = document.createElement('div'); tVal.id = 'clock-timer-val'; tVal.style.cssText = 'font-family:monospace;font-size:15px;font-weight:900;color:#fde047;'; tVal.innerText = '00:00.00';
+        const mTag = document.createElement('div'); mTag.id = 'clock-mode-tag'; mTag.style.cssText = 'font-size:10px;color:#94a3b8;margin-top:2px;'; mTag.innerText = '12 СЛОТОВ';
+        center.appendChild(tVal); center.appendChild(mTag); watch.appendChild(crown); watch.appendChild(ring); watch.appendChild(hand); watch.appendChild(center);
+        const st = document.createElement('div'); st.id = 'clock-status'; st.className = 'status-msg'; st.innerText = 'Выбери стрелку и запусти секундомер';
+        const spinBtn = document.createElement('button'); spinBtn.id = 'clock-spin-btn'; spinBtn.className = 'btn btn-gold'; spinBtn.innerText = '⏱ Запустить (50 Д.)'; spinBtn.onclick = spinClockWheel;
+        card.appendChild(sl); card.appendChild(row); card.appendChild(watch); card.appendChild(st); card.appendChild(spinBtn); scr.appendChild(back); scr.appendChild(card); gamesTab.appendChild(scr);
     }
-    if (typeof selectClockMode === 'function') selectClockMode('sec');
+    selectClockMode('sec');
 })();
-
+// =========================================================================
+// ⏱⏱⏱ КОНЕЦ БЛОКА: ИГРА «ЦИФЕРБЛАТ» ⏱⏱⏱
+// =========================================================================
