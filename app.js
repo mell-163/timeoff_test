@@ -1853,18 +1853,26 @@ function spinClockWheel() {
     document.body.appendChild(gate);
 })();
 // =========================================================================
-// 🔧 ФИКС ОТРИСОВКИ СЛОТОВ ВНУТРИ «ЦИФЕРБЛАТА»
+// 🔧 ЧИСТЫЙ ФИКС ОТРИСОВКИ СЛОТОВ (БЕЗ КВАДРАТНЫХ СКОБОК)
 // =========================================================================
+function getClockCfg(mode) {
+    if (mode === 'min') return CLOCK_MODES.min;
+    if (mode === 'hour') return CLOCK_MODES.hour;
+    return CLOCK_MODES.sec;
+}
+
 selectClockMode = function(mode) {
     if (isClockSpinning) return;
-    activeClockMode = mode;
-    const cfg = CLOCK_MODES[mode];
+    activeClockMode = mode || 'sec';
+    const cfg = getClockCfg(activeClockMode);
+    if (!cfg) return;
 
-    const modes = new Array('sec', 'min', 'hour');
-    modes.forEach(m => {
-        const b = document.getElementById('clk-btn-' + m);
-        if (b) b.classList.toggle('active', m === mode);
-    });
+    const bSec = document.getElementById('clk-btn-sec');
+    const bMin = document.getElementById('clk-btn-min');
+    const bHour = document.getElementById('clk-btn-hour');
+    if (bSec) bSec.classList.toggle('active', activeClockMode === 'sec');
+    if (bMin) bMin.classList.toggle('active', activeClockMode === 'min');
+    if (bHour) bHour.classList.toggle('active', activeClockMode === 'hour');
 
     const body = document.getElementById('clock-watch-body');
     const hand = document.getElementById('clock-hand');
@@ -1874,9 +1882,9 @@ selectClockMode = function(mode) {
 
     if (body) body.style.borderColor = cfg.color;
     if (hand) {
-        hand.style.height = mode === 'sec' ? '106px' : (mode === 'min' ? '92px' : '76px');
-        hand.style.width = mode === 'hour' ? '6px' : '4px';
-        hand.style.marginLeft = mode === 'hour' ? '-3px' : '-2px';
+        hand.style.height = activeClockMode === 'sec' ? '106px' : (activeClockMode === 'min' ? '92px' : '76px');
+        hand.style.width = activeClockMode === 'hour' ? '6px' : '4px';
+        hand.style.marginLeft = activeClockMode === 'hour' ? '-3px' : '-2px';
         hand.style.background = 'linear-gradient(180deg,' + cfg.color + ',#fff)';
     }
     if (tag) tag.innerText = cfg.slots.length + ' СЛОТОВ';
@@ -1887,11 +1895,11 @@ selectClockMode = function(mode) {
         const count = cfg.slots.length;
         cfg.slots.forEach((slot, i) => {
             const rad = ((360 / count) * i - 90) * (Math.PI / 180);
-            const x = 132 + 102 * Math.cos(rad);
-            const y = 132 + 102 * Math.sin(rad);
+            const x = 135 + 102 * Math.cos(rad);
+            const y = 135 + 102 * Math.sin(rad);
 
             const el = document.createElement('div');
-            el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:1;z-index:2;';
+            el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.22);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:1;z-index:2;';
 
             const ic = document.createElement('span');
             ic.innerText = slot.icon;
@@ -1906,11 +1914,11 @@ selectClockMode = function(mode) {
     }
 };
 
-// Принудительно наполняем циферблат слотами прямо сейчас и при каждом клике по плитке
-selectClockMode('sec');
-const clkTile = document.getElementById('tile-clock');
-if (clkTile) {
-    clkTile.onclick = function() {
+// Сразу запускаем отрисовку и вешаем на переключение вкладок/плитки
+setTimeout(() => selectClockMode('sec'), 100);
+const clkTile2 = document.getElementById('tile-clock');
+if (clkTile2) {
+    clkTile2.onclick = function() {
         openGame('clock');
         selectClockMode(activeClockMode || 'sec');
     };
