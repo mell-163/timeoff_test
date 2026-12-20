@@ -1644,21 +1644,21 @@ keepAllWon = function() {
     origKeepAllWon12();
 };
 // =========================================================================
-// ⏱ ЛЁГКИЙ ЦИФЕРБЛАТ V2 (МОТОРЧИК ОТ АПГРЕЙДЕРА + ВЕСА КЕЙСОВ)
+// ⏱ ЦИФЕРБЛАТ V3: МАТРЁШКА КОЛЕЦ + РАЗНЫЕ СТОРОНЫ + ДЁРГАНЬЕ СТАРЫХ ЧАСОВ
 // =========================================================================
-const CLK_DATA = {
-    sec: { cost: 50, dur: 1800, turns: 5, col: '#38bdf8', items: [
+const CLK_V3 = {
+    sec: { cost: 50, dur: 2600, turns: 9, dir: 1, r: 120, c: 140, items: [
         { id: 202, ic: '💎', nm: '3 Д.', pr: 3, w: 22 }, { id: 204, ic: '❤️', nm: 'Heart', pr: 12, w: 20 },
         { id: 205, ic: '🧸', nm: 'Bear', pr: 17, w: 18 }, { id: 206, ic: '🌹', nm: 'Rose', pr: 25, w: 16 },
         { id: 207, ic: '🍭', nm: 'Lol Pop', pr: 45, w: 10 }, { id: 101, ic: '🎂', nm: 'Cake', pr: 60, w: 8 },
         { id: 209, ic: '🚀', nm: 'Rocket', pr: 110, w: 4 }, { id: 211, ic: '💍', nm: 'Ring', pr: 240, w: 2 }
     ]},
-    min: { cost: 200, dur: 2800, turns: 4, col: '#fbbf24', items: [
+    min: { cost: 200, dur: 3400, turns: 7, dir: -1, r: 74, c: 94, items: [
         { id: 207, ic: '🍭', nm: 'Lol Pop', pr: 45, w: 26 }, { id: 304, ic: '✨', nm: 'Sparkler', pr: 65, w: 22 },
         { id: 306, ic: '🥂', nm: 'Drink', pr: 95, w: 18 }, { id: 305, ic: '🍾', nm: 'Champagne', pr: 130, w: 14 },
         { id: 108, ic: '🌟', nm: 'Star NFT', pr: 410, w: 14 }, { id: 119, ic: '🐍', nm: 'Snake NFT', pr: 1000, w: 6 }
     ]},
-    hour: { cost: 2000, dur: 4200, turns: 3, col: '#ef4444', items: [
+    hour: { cost: 2000, dur: 4300, turns: 6, dir: 1, r: 32, c: 48, items: [
         { id: 134, ic: '🐸', nm: 'Plush Pepe', pr: 10000, w: 5 },
         { id: 128, ic: '🧢', nm: "Durov's Cap", pr: 3800, w: 15 },
         { id: 118, ic: '🐱', nm: 'Neko Helmet', pr: 950, w: 32 },
@@ -1666,100 +1666,131 @@ const CLK_DATA = {
     ]}
 };
 
-let clkMode = 'sec', clkBusy = false, clkDeg = 0;
+let clkLvl = 1, clkBusy3 = false;
+const clkAngles = { sec: 0, min: 0, hour: 0 };
 
-function clkGetCfg(m) { return m === 'min' ? CLK_DATA.min : (m === 'hour' ? CLK_DATA.hour : CLK_DATA.sec); }
+function setClkLevel(lvl) {
+    if (clkBusy3) return;
+    clkLvl = lvl;
+    const total = lvl === 1 ? 50 : (lvl === 2 ? 250 : 2250);
 
-function setClkMode(m) {
-    if (clkBusy) return;
-    clkMode = m;
-    const cfg = clkGetCfg(m);
-    const dial = document.getElementById('clk-dial');
-    const hand = document.getElementById('clk-hand');
-    const btn = document.getElementById('clk-go');
-    if (dial) {
-        dial.innerHTML = '';
-        dial.style.borderColor = cfg.col;
-        const n = cfg.items.length;
-        cfg.items.forEach((it, i) => {
-            const a = ((360 / n) * i - 90) * Math.PI / 180;
-            const node = document.createElement('div');
-            node.style.cssText = 'position:absolute;left:' + (125 + 92 * Math.cos(a)) + 'px;top:' + (125 + 92 * Math.sin(a)) + 'px;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;';
-            const s1 = document.createElement('span'); s1.innerText = it.ic;
-            const s2 = document.createElement('small'); s2.style.cssText = 'font-size:8px;color:#fde047;'; s2.innerText = it.pr;
-            node.appendChild(s1); node.appendChild(s2); dial.appendChild(node);
-        });
-    }
-    if (hand) hand.style.background = cfg.col;
-    if (btn) btn.innerText = '⏱ Крутить (' + cfg.cost + ' Д.)';
+    document.getElementById('clk-r-min').style.opacity = lvl >= 2 ? '1' : '0.15';
+    document.getElementById('clk-h-min').style.opacity = lvl >= 2 ? '1' : '0';
+    document.getElementById('clk-r-hour').style.opacity = lvl >= 3 ? '1' : '0.15';
+    document.getElementById('clk-h-hour').style.opacity = lvl >= 3 ? '1' : '0';
+
+    document.getElementById('clk-lvl-1').classList.toggle('active', lvl === 1);
+    document.getElementById('clk-lvl-2').classList.toggle('active', lvl === 2);
+    document.getElementById('clk-lvl-3').classList.toggle('active', lvl === 3);
+    document.getElementById('clk-go3').innerText = '⏱ Запустить ' + lvl + ' стрелк' + (lvl === 1 ? 'у' : 'и') + ' (' + total + ' Д.)';
 }
 
-function runClkSpin() {
-    if (clkBusy) return;
-    const cfg = clkGetCfg(clkMode);
-    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && cfg.cost > 500) return alert('⛔️ Должникам лимит до 500 Д.!');
-    if (balance < cfg.cost) return alert('Не хватает Д.!');
-    balance -= cfg.cost; saveStats(); clkBusy = true;
-
+function spinSingleHand(key, cfg, onDone) {
     const sum = cfg.items.reduce((a, b) => a + b.w, 0);
     let r = Math.random() * sum, idx = 0;
     for (let i = 0; i < cfg.items.length; i++) { if (r < cfg.items.at(i).w) { idx = i; break; } r -= cfg.items.at(i).w; }
     const win = cfg.items.at(idx);
 
-    let d = (idx * (360 / cfg.items.length)) - (((clkDeg % 360) + 360) % 360);
-    if (d < 0) d += 360;
-    clkDeg += cfg.turns * 360 + d;
+    const targetDeg = idx * (360 / cfg.items.length);
+    const curMod = ((clkAngles.key % 360) + 360) % 360;
+    let delta = cfg.dir === 1 ? (targetDeg - curMod) : (curMod - targetDeg);
+    if (delta < 0) delta += 360;
+    clkAngles.key += cfg.dir * (cfg.turns * 360 + delta);
 
-    const hand = document.getElementById('clk-hand');
-    if (hand) { hand.style.transition = 'transform ' + cfg.dur + 'ms cubic-bezier(0.12,0.85,0.22,1)'; hand.style.transform = 'rotate(' + clkDeg + 'deg)'; }
-    document.getElementById('clk-msg').innerText = '⏱ Стрелка идёт...';
+    const hand = document.getElementById('clk-h-' + key);
+    hand.classList.remove('clk-jerk-end');
+    hand.style.transition = 'transform ' + (cfg.dur - 450) + 'ms cubic-bezier(0.15, 0.85, 0.3, 1)';
+    hand.style.transform = 'rotate(' + clkAngles.key + 'deg)';
 
+    // В конце включаем дёрганье старого часового механизма
     setTimeout(() => {
-        clkBusy = false;
-        let pr = win.pr, buff = false;
-        if (pr < cfg.cost && Math.random() < 0.04) { buff = true; pr = Math.round(pr * 1.5); }
-        const gObj = GIFTS.find(g => g.id === win.id);
-        if (gObj && !gObj.isMoney && !buff) { inventory.push(gObj); pushLive('Ты', gObj); }
-        else { balance += (typeof applyCollectorTax === 'function' && typeof getTotalDebt === 'function' && getTotalDebt() > 0) ? applyCollectorTax(pr) : pr; }
-        saveStats(); addTurnover(cfg.cost, pr >= cfg.cost);
-        document.getElementById('clk-msg').innerText = (buff ? '⏱ TIME OFF ×1.5! ' : '🎯 Выпало: ') + win.ic + ' ' + win.nm + ' (' + pr + ' Д.)';
-    }, cfg.dur + 60);
+        hand.style.transition = 'none';
+        hand.style.setProperty('--deg', clkAngles.key + 'deg');
+        hand.classList.add('clk-jerk-end');
+    }, cfg.dur - 440);
+
+    setTimeout(() => onDone(win), cfg.dur + 120);
 }
 
-(function buildLightClock() {
+function runClkV3() {
+    if (clkBusy3) return;
+    const total = clkLvl === 1 ? 50 : (clkLvl === 2 ? 250 : 2250);
+    if (typeof getTotalDebt === 'function' && getTotalDebt() > 0 && total > 500) return alert('⛔️ Должникам лимит до 500 Д.!');
+    if (balance < total) return alert('Не хватает Д.!');
+    balance -= total; saveStats(); clkBusy3 = true;
+
+    const activeKeys = clkLvl === 1 ? new Array('sec') : (clkLvl === 2 ? new Array('sec', 'min') : new Array('sec', 'min', 'hour'));
+    const wonList = new Array();
+    document.getElementById('clk-msg3').innerText = '⏱ Стрелки пошли в разные стороны...';
+
+    activeKeys.forEach(k => {
+        const cfg = k === 'sec' ? CLK_V3.sec : (k === 'min' ? CLK_V3.min : CLK_V3.hour);
+        spinSingleHand(k, cfg, (win) => {
+            wonList.push(win);
+            if (wonList.length === activeKeys.length) {
+                clkBusy3 = false;
+                let sumWin = 0;
+                wonList.forEach(w => {
+                    sumWin += w.pr;
+                    const gObj = GIFTS.find(g => g.id === w.id);
+                    if (gObj && !gObj.isMoney) { inventory.push(gObj); pushLive('Ты', gObj); }
+                    else { balance += (typeof applyCollectorTax === 'function' && typeof getTotalDebt === 'function' && getTotalDebt() > 0) ? applyCollectorTax(w.pr) : w.pr; }
+                });
+                saveStats(); addTurnover(total, sumWin >= total);
+                document.getElementById('clk-msg3').innerText = '🎯 Итог: ' + wonList.map(w => w.ic + w.pr + 'Д').join(' + ') + ' = ' + sumWin + ' Д.!';
+            }
+        });
+    });
+}
+
+(function mountClkV3() {
     const grid = document.querySelector('.games-grid'), tab = document.getElementById('tab-games');
-    if (!grid || !tab || document.getElementById('tile-clk2')) return;
+    if (!grid || !tab || document.getElementById('tile-clk3')) return;
 
-    const tile = document.createElement('div'); tile.id = 'tile-clk2'; tile.className = 'game-tile';
-    tile.style.cssText = 'background:linear-gradient(145deg,rgba(251,191,36,0.22),rgba(15,23,42,0.88));border:1px solid rgba(251,191,36,0.45);';
-    const tEm = document.createElement('div'); tEm.className = 'tile-emoji'; tEm.innerText = '⏱';
-    const tNm = document.createElement('div'); tNm.className = 'tile-name'; tNm.innerText = 'Циферблат';
-    tile.appendChild(tEm); tile.appendChild(tNm);
+    const tile = document.createElement('div'); tile.id = 'tile-clk3'; tile.className = 'game-tile';
+    tile.style.cssText = 'background:linear-gradient(145deg,rgba(251,191,36,0.25),rgba(15,23,42,0.9));border:1px solid rgba(251,191,36,0.5);';
+    const e1 = document.createElement('div'); e1.className = 'tile-emoji'; e1.innerText = '⏱';
+    const n1 = document.createElement('div'); n1.className = 'tile-name'; n1.innerText = 'Циферблат';
+    tile.appendChild(e1); tile.appendChild(n1);
 
-    const scr = document.createElement('div'); scr.id = 'scr-clk2'; scr.className = 'game-screen'; scr.style.display = 'none';
+    const scr = document.createElement('div'); scr.id = 'scr-clk3'; scr.className = 'game-screen'; scr.style.display = 'none';
     const back = document.createElement('button'); back.className = 'back-btn'; back.innerText = '← Назад к играм';
     back.onclick = function() { scr.style.display = 'none'; grid.style.display = 'grid'; };
-    tile.onclick = function() { grid.style.display = 'none'; scr.style.display = 'block'; setClkMode(clkMode); };
+    tile.onclick = function() { grid.style.display = 'none'; scr.style.display = 'block'; setClkLevel(clkLvl); };
 
     const card = document.createElement('div'); card.className = 'card'; card.style.textAlign = 'center';
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;margin-bottom:12px;';
-    const btns = new Array(new Array('sec', '50 Д.'), new Array('min', '200 Д.'), new Array('hour', '2 000 Д.'));
-    btns.forEach(p => {
-        const b = document.createElement('button'); b.className = 'diff-btn'; b.innerText = p.at(1);
-        b.onclick = function() { setClkMode(p.at(0)); }; row.appendChild(b);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;margin-bottom:10px;';
+    const lvls = new Array(new Array(1, '1 кольцо (50)'), new Array(2, '+2 кольцо (250)'), new Array(3, '+3 кольцо (2250)'));
+    lvls.forEach(p => {
+        const b = document.createElement('button'); b.id = 'clk-lvl-' + p.at(0); b.className = 'diff-btn'; b.innerText = p.at(1);
+        b.onclick = function() { setClkLevel(p.at(0)); }; row.appendChild(b);
     });
 
-    const box = document.createElement('div'); box.style.cssText = 'position:relative;width:250px;height:250px;margin:12px auto;';
-    const dial = document.createElement('div'); dial.id = 'clk-dial'; dial.style.cssText = 'position:absolute;inset:0;border-radius:50%;background:#09090b;border:3px solid #38bdf8;';
-    const hand = document.createElement('div'); hand.id = 'clk-hand'; hand.style.cssText = 'position:absolute;bottom:50%;left:50%;width:4px;height:94px;margin-left:-2px;background:#38bdf8;border-radius:4px;transform-origin:bottom center;z-index:3;';
-    const hub = document.createElement('div'); hub.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:#18181b;border:2px solid #fff3;display:flex;align-items:center;justify-content:center;z-index:4;'; hub.innerText = '⏱';
-    box.appendChild(dial); box.appendChild(hand); box.appendChild(hub);
+    const stage = document.createElement('div'); stage.className = 'clk-stage';
+    const keys = new Array('sec', 'min', 'hour');
+    keys.forEach(k => {
+        const cfg = k === 'sec' ? CLK_V3.sec : (k === 'min' ? CLK_V3.min : CLK_V3.hour);
+        const ring = document.createElement('div'); ring.id = 'clk-r-' + k; ring.className = 'clk-ring clk-ring-' + k;
+        cfg.items.forEach((it, i) => {
+            const a = ((360 / cfg.items.length) * i - 90) * Math.PI / 180;
+            const dot = document.createElement('div'); dot.className = 'clk-slot-dot';
+            dot.style.left = (cfg.c + cfg.r * Math.cos(a)) + 'px';
+            dot.style.top = (cfg.c + cfg.r * Math.sin(a)) + 'px';
+            const s1 = document.createElement('span'); s1.innerText = it.ic;
+            const s2 = document.createElement('small'); s2.innerText = it.pr;
+            dot.appendChild(s1); dot.appendChild(s2); ring.appendChild(dot);
+        });
+        const hand = document.createElement('div'); hand.id = 'clk-h-' + k; hand.className = 'clk-hand clk-hand-' + k;
+        stage.appendChild(ring); stage.appendChild(hand);
+    });
 
-    const msg = document.createElement('div'); msg.id = 'clk-msg'; msg.className = 'status-msg'; msg.innerText = 'Выбери ставку и крути';
-    const go = document.createElement('button'); go.id = 'clk-go'; go.className = 'btn btn-gold'; go.innerText = '⏱ Крутить (50 Д.)'; go.onclick = runClkSpin;
+    const msg = document.createElement('div'); msg.id = 'clk-msg3'; msg.className = 'status-msg'; msg.innerText = 'Добавляй кольца и запускай стрелки';
+    const go = document.createElement('button'); go.id = 'clk-go3'; go.className = 'btn btn-gold'; go.onclick = runClkV3;
 
-    card.appendChild(row); card.appendChild(box); card.appendChild(msg); card.appendChild(go);
+    card.appendChild(row); card.appendChild(stage); card.appendChild(msg); card.appendChild(go);
     scr.appendChild(back); scr.appendChild(card);
     grid.insertBefore(tile, grid.firstChild); tab.appendChild(scr);
-    setClkMode('sec');
+    setClkLevel(1);
 })();
+
+
